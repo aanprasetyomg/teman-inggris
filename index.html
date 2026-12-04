@@ -34,13 +34,13 @@
     }
     #vidBicara {
       opacity: 0;
-      transition: opacity 0.25s ease-in-out;
+      transition: opacity 0.2s ease-in-out;
     }
     #vidBicara.active {
       opacity: 1;
     }
 
-    /* Overlay Gradien agar tombol selalu jelas terbaca */
+    /* Overlay Atas */
     .overlay-top {
       position: relative;
       z-index: 10;
@@ -55,7 +55,7 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(15, 23, 42, 0.65);
+      background: rgba(15, 23, 42, 0.7);
       backdrop-filter: blur(8px);
       padding: 8px 14px;
       border-radius: 999px;
@@ -71,6 +71,7 @@
     }
     .dot.listening { background: #22c55e; box-shadow: 0 0 10px #22c55e; }
     .dot.speaking { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; }
+    .dot.thinking { background: #f59e0b; animation: pulse 0.8s infinite; }
     .dot.connecting { background: #facc15; animation: pulse 1s infinite; }
 
     @keyframes pulse {
@@ -83,7 +84,7 @@
       height: 44px;
       border-radius: 50%;
       border: 1px solid rgba(255,255,255,0.2);
-      background: rgba(15, 23, 42, 0.65);
+      background: rgba(15, 23, 42, 0.7);
       backdrop-filter: blur(8px);
       color: #fff;
       font-size: 20px;
@@ -99,12 +100,12 @@
       margin-top: auto;
       position: relative;
       z-index: 10;
-      padding: 20px 16px 28px;
-      background: linear-gradient(to top, rgba(15,23,42,0.88) 40%, transparent);
+      padding: 18px 16px 24px;
+      background: linear-gradient(to top, rgba(15,23,42,0.9) 45%, transparent);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
     }
     .topic-bar {
       display: flex;
@@ -133,18 +134,20 @@
     .controls-row {
       display: flex;
       align-items: center;
-      gap: 20px;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
     }
     .call-btn {
-      padding: 16px 32px;
+      padding: 15px 28px;
       border-radius: 999px;
       border: none;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 700;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       color: #fff;
       background: #22c55e;
       box-shadow: 0 8px 24px rgba(34, 197, 94, 0.4);
@@ -156,14 +159,31 @@
     }
     .call-btn:active { transform: scale(0.96); }
 
+    .send-btn {
+      padding: 15px 22px;
+      border-radius: 999px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      color: #0f172a;
+      background: #38bdf8;
+      box-shadow: 0 8px 20px rgba(56, 189, 248, 0.4);
+    }
+    .send-btn.visible { display: flex; }
+    .send-btn:active { transform: scale(0.95); }
+
     .mute-btn {
-      width: 54px;
-      height: 54px;
+      width: 52px;
+      height: 52px;
       border-radius: 50%;
       border: 1px solid rgba(255,255,255,0.25);
       background: rgba(255,255,255,0.15);
       color: #fff;
-      font-size: 22px;
+      font-size: 20px;
       cursor: pointer;
       display: none;
       align-items: center;
@@ -201,8 +221,8 @@
       border: 1px solid rgba(255,255,255,0.15);
       border-radius: 18px;
       width: 100%;
-      max-width: 440px;
-      max-height: 90dvh;
+      max-width: 460px;
+      max-height: 88dvh;
       overflow-y: auto;
       padding: 20px;
       display: flex;
@@ -212,7 +232,7 @@
     .modal h2 { font-size: 18px; }
     .field { display: flex; flex-direction: column; gap: 6px; }
     .field label { font-size: 13px; color: #cbd5e1; font-weight: 600; }
-    .field input, .field select, .field textarea {
+    .field input[type="text"], .field input[type="password"], .field select, .field textarea {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
@@ -221,7 +241,19 @@
       color: #fff;
       font-size: 14px;
     }
-    .field textarea { min-height: 110px; resize: vertical; line-height: 1.4; }
+    .field textarea { min-height: 100px; resize: vertical; line-height: 1.4; }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #0f172a;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+    .checkbox-row input { width: 18px; height: 18px; accent-color: #22c55e; }
     .hint { font-size: 11.5px; color: #94a3b8; line-height: 1.4; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
     .btn-secondary {
@@ -236,13 +268,13 @@
 </head>
 <body>
 
-  <!-- Video Karakter (Ditumpuk agar transisi mulus tanpa kedip) -->
+  <!-- Video Karakter -->
   <div class="video-stage">
     <video id="vidDiam" src="diam.mp4" autoplay loop muted playsinline></video>
     <video id="vidBicara" src="bicara.mp4" autoplay loop muted playsinline></video>
   </div>
 
-  <!-- Bagian Atas: Status & Pengaturan -->
+  <!-- Bagian Atas -->
   <div class="overlay-top">
     <div class="status-pill">
       <span id="statusDot" class="dot"></span>
@@ -251,7 +283,7 @@
     <button class="icon-btn" id="btnSettings" title="Pengaturan">⚙️</button>
   </div>
 
-  <!-- Bagian Bawah: Topik & Tombol Panggilan -->
+  <!-- Bagian Bawah -->
   <div class="overlay-bottom">
     <div id="errorBanner" class="error-banner"></div>
 
@@ -264,6 +296,7 @@
 
     <div class="controls-row">
       <button id="btnMute" class="mute-btn" title="Bisukan Mikrofon">🎤</button>
+      <button id="btnSendNow" class="send-btn" title="Pancing AI langsung menjawab">⚡ Jawab Sekarang</button>
       <button id="btnCall" class="call-btn">📞 Mulai Ngobrol</button>
     </div>
   </div>
@@ -274,9 +307,8 @@
       <h2>⚙️ Pengaturan Aplikasi</h2>
 
       <div class="field">
-        <label for="inputApiKey">Gemini API Key (Disimpan lokal di perangkat ini saja)</label>
+        <label for="inputApiKey">Gemini API Key (Tersimpan lokal di perangkat ini)</label>
         <input type="password" id="inputApiKey" placeholder="Tempel kode AIza... di sini" />
-        <span class="hint">Aman: Kunci tidak pernah dikirim ke GitHub, hanya tersimpan di browser Anda.</span>
       </div>
 
       <div class="field">
@@ -285,9 +317,7 @@
         <datalist id="modelOptions">
           <option value="models/gemini-2.5-flash-native-audio-preview-09-2025"></option>
           <option value="models/gemini-2.5-flash-native-audio-preview-12-2025"></option>
-          <option value="models/gemini-2.0-flash-exp"></option>
         </datalist>
-        <span class="hint">Jika muncul error model tidak ditemukan, pilih atau ganti dengan nama model Live terbaru dari Google AI Studio.</span>
       </div>
 
       <div class="field">
@@ -300,6 +330,11 @@
           <option value="Puck">Puck (Laki-laki - Antusias)</option>
         </select>
       </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="chkAntiEcho" checked />
+        <span><strong>Mode Speaker Tablet (Anti-Gema)</strong><br><small style="color:#94a3b8">Matikan mikrofon otomatis saat Maya berbicara agar respons lebih cepat.</small></span>
+      </label>
 
       <div class="field">
         <label for="inputSystem">Aturan Guru (System Instruction)</label>
@@ -317,13 +352,11 @@
     const DEFAULT_MODEL = 'models/gemini-2.5-flash-native-audio-preview-09-2025';
     const DEFAULT_SYSTEM = `You are Maya, a warm, cheerful, and patient English conversation buddy for a 9-year-old Indonesian child.
 Rules:
-1. Speak clearly in natural English using short, simple sentences (2-3 sentences per turn).
-2. Always end your turn with a fun, easy question to keep the child talking.
-3. Use gentle recasting for grammar mistakes: do not say "wrong", just naturally repeat the correct phrasing warmly (e.g., if the child says "I go yesterday", reply "Oh, you went there yesterday! That sounds fun!").
-4. Keep all topics 100% kid-friendly, encouraging, and playful.
-5. Start by greeting the child warmly and asking their name or how their day is going.`;
+1. Respond quickly and concisely in natural English using 1-2 short, simple sentences per turn.
+2. Always end your turn with one fun, easy question to keep the child talking.
+3. Use gentle recasting for grammar mistakes: do not say "wrong", just naturally repeat the correct phrasing warmly.
+4. Keep all topics 100% kid-friendly, encouraging, and playful.`;
 
-    // Elemen UI
     const vidDiam = document.getElementById('vidDiam');
     const vidBicara = document.getElementById('vidBicara');
     const statusDot = document.getElementById('statusDot');
@@ -331,21 +364,23 @@ Rules:
     const errorBanner = document.getElementById('errorBanner');
     const btnCall = document.getElementById('btnCall');
     const btnMute = document.getElementById('btnMute');
+    const btnSendNow = document.getElementById('btnSendNow');
     const btnSettings = document.getElementById('btnSettings');
     const settingsModal = document.getElementById('settingsModal');
     const inputApiKey = document.getElementById('inputApiKey');
     const inputModel = document.getElementById('inputModel');
     const selectVoice = document.getElementById('selectVoice');
+    const chkAntiEcho = document.getElementById('chkAntiEcho');
     const inputSystem = document.getElementById('inputSystem');
 
-    // State Aplikasi
     let ws = null;
     let isConnected = false;
     let isSetupDone = false;
     let isMuted = false;
+    let isAiSpeaking = false;
+    let echoCooldownUntil = 0;
     let selectedTopic = document.querySelector('.topic-chip.selected').dataset.topic;
 
-    // Audio Input & Output
     let micStream = null;
     let micCtx = null;
     let micProcessor = null;
@@ -353,28 +388,32 @@ Rules:
     let nextPlayTime = 0;
     let activeSources = [];
 
-    // Muat Pengaturan dari localStorage
     function loadSettings() {
       inputApiKey.value = localStorage.getItem('gemini_api_key') || '';
-      inputModel.value = localStorage.getItem('gemini_live_model') || DEFAULT_MODEL;
+      let savedModel = localStorage.getItem('gemini_live_model') || DEFAULT_MODEL;
+      // Perbaiki otomatis jika sempat tersimpan model lama yang sudah tidak didukung
+      if (savedModel.includes('gemini-2.0-flash-exp')) {
+        savedModel = DEFAULT_MODEL;
+        localStorage.setItem('gemini_live_model', DEFAULT_MODEL);
+      }
+      inputModel.value = savedModel;
       selectVoice.value = localStorage.getItem('gemini_voice') || 'Aoede';
+      chkAntiEcho.checked = localStorage.getItem('gemini_anti_echo') !== 'false';
       inputSystem.value = localStorage.getItem('gemini_system_prompt') || DEFAULT_SYSTEM;
     }
     loadSettings();
 
-    // Pilih Topik
     document.querySelectorAll('.topic-chip').forEach(chip => {
       chip.addEventListener('click', () => {
         document.querySelectorAll('.topic-chip').forEach(c => c.classList.remove('selected'));
         chip.classList.add('selected');
         selectedTopic = chip.dataset.topic;
         if (isConnected && isSetupDone) {
-          sendTextNudge(`Let's switch our conversation topic now! New topic: ${selectedTopic}`);
+          sendTextNudge(`Let's switch topic now! New topic: ${selectedTopic}`);
         }
       });
     });
 
-    // Modal Pengaturan
     btnSettings.addEventListener('click', () => {
       loadSettings();
       settingsModal.classList.add('open');
@@ -386,6 +425,7 @@ Rules:
       localStorage.setItem('gemini_api_key', inputApiKey.value.trim());
       localStorage.setItem('gemini_live_model', inputModel.value.trim() || DEFAULT_MODEL);
       localStorage.setItem('gemini_voice', selectVoice.value);
+      localStorage.setItem('gemini_anti_echo', chkAntiEcho.checked ? 'true' : 'false');
       localStorage.setItem('gemini_system_prompt', inputSystem.value.trim() || DEFAULT_SYSTEM);
       settingsModal.classList.remove('open');
       hideError();
@@ -403,36 +443,47 @@ Rules:
       errorBanner.style.display = 'none';
     }
     function setSpeakingVisual(speaking) {
+      isAiSpeaking = speaking;
       if (speaking) {
         vidBicara.classList.add('active');
         setStatus('speaking', 'Maya sedang berbicara...');
       } else {
         vidBicara.classList.remove('active');
-        if (isConnected) setStatus('listening', isMuted ? 'Mikrofon dibisukan' : 'Mendengarkan...');
+        // Beri jeda 350ms setelah suara AI selesai agar gema ruangan reda dulu
+        echoCooldownUntil = performance.now() + 350;
+        if (isConnected) setStatus('listening', isMuted ? 'Mikrofon dibisukan' : 'Giliranmu bicara...');
       }
     }
 
-    // Tombol Mute
     btnMute.addEventListener('click', () => {
       isMuted = !isMuted;
       btnMute.classList.toggle('muted', isMuted);
       btnMute.textContent = isMuted ? '🔇' : '🎤';
-      if (isConnected && activeSources.length === 0) {
-        setStatus('listening', isMuted ? 'Mikrofon dibisukan' : 'Mendengarkan...');
+      if (isConnected && !isAiSpeaking) {
+        setStatus('listening', isMuted ? 'Mikrofon dibisukan' : 'Giliranmu bicara...');
       }
     });
 
-    // Tombol Mulai / Akhiri Panggilan
+    // Tombol pancing respons instan tanpa menunggu jeda hening
+    btnSendNow.addEventListener('click', () => {
+      if (!isConnected || !isSetupDone || !ws || ws.readyState !== WebSocket.OPEN) return;
+      if (isAiSpeaking) return;
+      setStatus('thinking', 'Maya sedang menjawab...');
+      ws.send(JSON.stringify({
+        clientContent: {
+          turnComplete: true
+        }
+      }));
+    });
+
     btnCall.addEventListener('click', () => {
-      if (isConnected) {
-        stopCall();
-      } else {
-        startCall();
-      }
+      if (isConnected) stopCall();
+      else startCall();
     });
 
     async function startCall() {
       hideError();
+      loadSettings();
       const apiKey = (localStorage.getItem('gemini_api_key') || '').trim();
       if (!apiKey) {
         showError('Masukkan Gemini API Key dulu lewat tombol ⚙️ di pojok kanan atas.');
@@ -440,7 +491,6 @@ Rules:
         return;
       }
 
-      // Pastikan kedua video berputar (aturan autoplay browser HP)
       vidDiam.play().catch(() => {});
       vidBicara.play().catch(() => {});
 
@@ -448,7 +498,6 @@ Rules:
       btnCall.disabled = true;
 
       try {
-        // 1. Minta izin mikrofon
         micStream = await navigator.mediaDevices.getUserMedia({
           audio: {
             echoCancellation: true,
@@ -458,12 +507,10 @@ Rules:
           }
         });
 
-        // 2. Siapkan AudioContext untuk memutar suara AI (24kHz)
         playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
         await playCtx.resume();
         nextPlayTime = playCtx.currentTime;
 
-        // 3. Buka WebSocket ke Gemini Multimodal Live API
         const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
         ws = new WebSocket(url);
 
@@ -473,7 +520,7 @@ Rules:
           const sysPrompt = (localStorage.getItem('gemini_system_prompt') || DEFAULT_SYSTEM) +
             `\n\nCurrent conversation topic: ${selectedTopic}`;
 
-          const setupMsg = {
+          ws.send(JSON.stringify({
             setup: {
               model: modelName,
               generationConfig: {
@@ -488,8 +535,7 @@ Rules:
                 parts: [{ text: sysPrompt }]
               }
             }
-          };
-          ws.send(JSON.stringify(setupMsg));
+          }));
         };
 
         ws.onmessage = async (event) => {
@@ -504,15 +550,14 @@ Rules:
             btnCall.classList.add('active');
             btnCall.textContent = '☎️ Selesai';
             btnMute.classList.add('visible');
-            setStatus('listening', 'Mendengarkan...');
+            btnSendNow.classList.add('visible');
+            setStatus('thinking', 'Maya menyapa...');
             startMicStreaming();
-            // Pancing AI menyapa duluan
-            sendTextNudge('Hello! Please greet me warmly and start our English practice.');
+            sendTextNudge('Hi Maya! Please greet me warmly in 1-2 short sentences and ask me an easy question.');
             return;
           }
 
           if (msg.serverContent) {
-            // Jika anak menyela saat AI bicara (barge-in)
             if (msg.serverContent.interrupted) {
               stopAllPlayback();
             }
@@ -526,15 +571,13 @@ Rules:
         };
 
         ws.onerror = () => {
-          showError('Koneksi gagal. Periksa internet, API Key, atau nama Model di Pengaturan ⚙️.');
+          showError('Koneksi gagal. Periksa internet atau API Key di Pengaturan ⚙️.');
           stopCall();
         };
 
         ws.onclose = (e) => {
           if (isConnected) {
-            if (e.code !== 1000 && e.reason) {
-              showError(`Terputus: ${e.reason}`);
-            }
+            if (e.code !== 1000 && e.reason) showError(`Terputus: ${e.reason}`);
             stopCall();
           } else {
             btnCall.disabled = false;
@@ -563,10 +606,18 @@ Rules:
     function startMicStreaming() {
       micCtx = new (window.AudioContext || window.webkitAudioContext)();
       const source = micCtx.createMediaStreamSource(micStream);
-      micProcessor = micCtx.createScriptProcessor(4096, 1, 1);
+      // Buffer 2048 (lebih kecil & cepat daripada 4096)
+      micProcessor = micCtx.createScriptProcessor(2048, 1, 1);
 
       micProcessor.onaudioprocess = (e) => {
         if (!isConnected || !isSetupDone || isMuted || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+        // Mode Anti-Gema: jangan kirim audio saat AI bicara atau selama jeda gema 350ms
+        const antiEcho = localStorage.getItem('gemini_anti_echo') !== 'false';
+        if (antiEcho && (isAiSpeaking || performance.now() < echoCooldownUntil)) {
+          return;
+        }
+
         const inputData = e.inputBuffer.getChannelData(0);
         const downsampled = downsampleTo16k(inputData, micCtx.sampleRate);
         const pcm16 = floatTo16BitPCM(downsampled);
@@ -603,7 +654,7 @@ Rules:
       src.connect(playCtx.destination);
 
       const now = playCtx.currentTime;
-      if (nextPlayTime < now) nextPlayTime = now + 0.04;
+      if (nextPlayTime < now) nextPlayTime = now + 0.02;
       src.start(nextPlayTime);
       nextPlayTime += audioBuffer.duration;
 
@@ -629,6 +680,7 @@ Rules:
       isConnected = false;
       isSetupDone = false;
       isMuted = false;
+      isAiSpeaking = false;
       stopAllPlayback();
 
       if (ws) { try { ws.close(1000); } catch {} ws = null; }
@@ -642,10 +694,10 @@ Rules:
       btnCall.textContent = '📞 Mulai Ngobrol';
       btnMute.classList.remove('visible', 'muted');
       btnMute.textContent = '🎤';
+      btnSendNow.classList.remove('visible');
       setStatus('', 'Siap Ngobrol');
     }
 
-    // Utilitas Konversi Audio
     function downsampleTo16k(buffer, inputRate) {
       if (inputRate === 16000) return buffer;
       const ratio = inputRate / 16000;
