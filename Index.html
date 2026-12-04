@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Teman Ngobrol Bahasa Inggris</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      background: #0f172a;
+      color: #fff;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* Layer Video Karakter */
+    .video-stage {
+      position: absolute;
+      inset: 0;
+      background: #1e293b;
+      overflow: hidden;
+    }
+    .video-stage video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+    #vidBicara {
+      opacity: 0;
+      transition: opacity 0.25s ease-in-out;
+    }
+    #vidBicara.active {
+      opacity: 1;
+    }
+
+    /* Overlay Gradien agar tombol selalu jelas terbaca */
+    .overlay-top {
+      position: relative;
+      z-index: 10;
+      padding: 16px;
+      background: linear-gradient(to bottom, rgba(15,23,42,0.75), transparent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(8px);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+    .dot.listening { background: #22c55e; box-shadow: 0 0 10px #22c55e; }
+    .dot.speaking { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; }
+    .dot.connecting { background: #facc15; animation: pulse 1s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon-btn:active { transform: scale(0.94); }
+
+    /* Panel Kontrol Bawah */
+    .overlay-bottom {
+      margin-top: auto;
+      position: relative;
+      z-index: 10;
+      padding: 20px 16px 28px;
+      background: linear-gradient(to top, rgba(15,23,42,0.88) 40%, transparent);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .topic-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      max-width: 100%;
+      padding-bottom: 4px;
+    }
+    .topic-chip {
+      background: rgba(255,255,255,0.14);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .topic-chip.selected {
+      background: #f59e0b;
+      border-color: #f59e0b;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .controls-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .call-btn {
+      padding: 16px 32px;
+      border-radius: 999px;
+      border: none;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #fff;
+      background: #22c55e;
+      box-shadow: 0 8px 24px rgba(34, 197, 94, 0.4);
+      transition: transform 0.15s, background 0.2s;
+    }
+    .call-btn.active {
+      background: #ef4444;
+      box-shadow: 0 8px 24px rgba(239, 68, 68, 0.4);
+    }
+    .call-btn:active { transform: scale(0.96); }
+
+    .mute-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+      font-size: 22px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .mute-btn.visible { display: flex; }
+    .mute-btn.muted { background: #f59e0b; color: #0f172a; }
+
+    .error-banner {
+      display: none;
+      background: rgba(239, 68, 68, 0.92);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      text-align: center;
+      max-width: 92%;
+    }
+
+    /* Modal Pengaturan */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #1e293b;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal h2 { font-size: 18px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 13px; color: #cbd5e1; font-weight: 600; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 14px;
+    }
+    .field textarea { min-height: 110px; resize: vertical; line-height: 1.4; }
+    .hint { font-size: 11.5px; color: #94a3b8; line-height: 1.4; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+    .btn-secondary {
+      padding: 10px 16px; border-radius: 10px; border: 1px solid #475569;
+      background: transparent; color: #e2e8f0; cursor: pointer;
+    }
+    .btn-primary {
+      padding: 10px 18px; border-radius: 10px; border: none;
+      background: #22c55e; color: #0f172a; font-weight: 700; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Video Karakter (Ditumpuk agar transisi mulus tanpa kedip) -->
+  <div class="video-stage">
+    <video id="vidDiam" src="diam.mp4" autoplay loop muted playsinline></video>
+    <video id="vidBicara" src="bicara.mp4" autoplay loop muted playsinline></video>
+  </div>
+
+  <!-- Bagian Atas: Status & Pengaturan -->
+  <div class="overlay-top">
+    <div class="status-pill">
+      <span id="statusDot" class="dot"></span>
+      <span id="statusText">Siap Ngobrol</span>
+    </div>
+    <button class="icon-btn" id="btnSettings" title="Pengaturan">⚙️</button>
+  </div>
+
+  <!-- Bagian Bawah: Topik & Tombol Panggilan -->
+  <div class="overlay-bottom">
+    <div id="errorBanner" class="error-banner"></div>
+
+    <div class="topic-bar" id="topicBar">
+      <button class="topic-chip selected" data-topic="Daily fun chat about hobbies, school, and favorite things">💬 Ngobrol Santai</button>
+      <button class="topic-chip" data-topic="Roleplay: You are a friendly waiter at a cozy cafe and the kid is ordering food and drinks">☕ Roleplay Kafe</button>
+      <button class="topic-chip" data-topic="Play a fun 20-questions guessing game about animals or everyday objects">🐾 Tebak-Tebakan</button>
+      <button class="topic-chip" data-topic="Create an interactive short adventure story together, asking the kid what happens next">🗺️ Cerita Petualangan</button>
+    </div>
+
+    <div class="controls-row">
+      <button id="btnMute" class="mute-btn" title="Bisukan Mikrofon">🎤</button>
+      <button id="btnCall" class="call-btn">📞 Mulai Ngobrol</button>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h2>⚙️ Pengaturan Aplikasi</h2>
+
+      <div class="field">
+        <label for="inputApiKey">Gemini API Key (Disimpan lokal di perangkat ini saja)</label>
+        <input type="password" id="inputApiKey" placeholder="Tempel kode AIza... di sini" />
+        <span class="hint">Aman: Kunci tidak pernah dikirim ke GitHub, hanya tersimpan di browser Anda.</span>
+      </div>
+
+      <div class="field">
+        <label for="inputModel">Model Live Audio</label>
+        <input type="text" id="inputModel" list="modelOptions" />
+        <datalist id="modelOptions">
+          <option value="models/gemini-2.5-flash-native-audio-preview-09-2025"></option>
+          <option value="models/gemini-2.5-flash-native-audio-preview-12-2025"></option>
+          <option value="models/gemini-2.0-flash-exp"></option>
+        </datalist>
+        <span class="hint">Jika muncul error model tidak ditemukan, pilih atau ganti dengan nama model Live terbaru dari Google AI Studio.</span>
+      </div>
+
+      <div class="field">
+        <label for="selectVoice">Suara Karakter</label>
+        <select id="selectVoice">
+          <option value="Aoede">Aoede (Perempuan - Ramah & Cerah)</option>
+          <option value="Kore">Kore (Perempuan - Hangat & Jelas)</option>
+          <option value="Leda">Leda (Perempuan - Lembut)</option>
+          <option value="Zephyr">Zephyr (Ceria & Ringan)</option>
+          <option value="Puck">Puck (Laki-laki - Antusias)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="inputSystem">Aturan Guru (System Instruction)</label>
+        <textarea id="inputSystem"></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-secondary" id="btnCloseSettings">Batal</button>
+        <button class="btn-primary" id="btnSaveSettings">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_MODEL = 'models/gemini-2.5-flash-native-audio-preview-09-2025';
+    const DEFAULT_SYSTEM = `You are Maya, a warm, cheerful, and patient English conversation buddy for a 9-year-old Indonesian child.
+Rules:
+1. Speak clearly in natural English using short, simple sentences (2-3 sentences per turn).
+2. Always end your turn with a fun, easy question to keep the child talking.
+3. Use gentle recasting for grammar mistakes: do not say "wrong", just naturally repeat the correct phrasing warmly (e.g., if the child says "I go yesterday", reply "Oh, you went there yesterday! That sounds fun!").
+4. Keep all topics 100% kid-friendly, encouraging, and playful.
+5. Start by greeting the child warmly and asking their name or how their day is going.`;
+
+    // Elemen UI
+    const vidDiam = document.getElementById('vidDiam');
+    const vidBicara = document.getElementById('vidBicara');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const errorBanner = document.getElementById('errorBanner');
+    const btnCall = document.getElementById('btnCall');
+    const btnMute = document.getElementById('btnMute');
+    const btnSettings = document.getElementById('btnSettings');
+    const settingsModal = document.getElementById('settingsModal');
+    const inputApiKey = document.getElementById('inputApiKey');
+    const inputModel = document.getElementById('inputModel');
+    const selectVoice = document.getElementById('selectVoice');
+    const inputSystem = document.getElementById('inputSystem');
+
+    // State Aplikasi
+    let ws = null;
+    let isConnected = false;
+    let isSetupDone = false;
+    let isMuted = false;
+    let selectedTopic = document.querySelector('.topic-chip.selected').dataset.topic;
+
+    // Audio Input & Output
+    let micStream = null;
+    let micCtx = null;
+    let micProcessor = null;
+    let playCtx = null;
+    let nextPlayTime = 0;
+    let activeSources = [];
+
+    // Muat Pengaturan dari localStorage
+    function loadSettings() {
+      inputApiKey.value = localStorage.getItem('gemini_api_key') || '';
+      inputModel.value = localStorage.getItem('gemini_live_model') || DEFAULT_MODEL;
+      selectVoice.value = localStorage.getItem('gemini_voice') || 'Aoede';
+      inputSystem.value = localStorage.getItem('gemini_system_prompt') || DEFAULT_SYSTEM;
+    }
+    loadSettings();
+
+    // Pilih Topik
+    document.querySelectorAll('.topic-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.topic-chip').forEach(c => c.classList.remove('selected'));
+        chip.classList.add('selected');
+        selectedTopic = chip.dataset.topic;
+        if (isConnected && isSetupDone) {
+          sendTextNudge(`Let's switch our conversation topic now! New topic: ${selectedTopic}`);
+        }
+      });
+    });
+
+    // Modal Pengaturan
+    btnSettings.addEventListener('click', () => {
+      loadSettings();
+      settingsModal.classList.add('open');
+    });
+    document.getElementById('btnCloseSettings').addEventListener('click', () => {
+      settingsModal.classList.remove('open');
+    });
+    document.getElementById('btnSaveSettings').addEventListener('click', () => {
+      localStorage.setItem('gemini_api_key', inputApiKey.value.trim());
+      localStorage.setItem('gemini_live_model', inputModel.value.trim() || DEFAULT_MODEL);
+      localStorage.setItem('gemini_voice', selectVoice.value);
+      localStorage.setItem('gemini_system_prompt', inputSystem.value.trim() || DEFAULT_SYSTEM);
+      settingsModal.classList.remove('open');
+      hideError();
+    });
+
+    function setStatus(state, text) {
+      statusDot.className = 'dot ' + state;
+      statusText.textContent = text;
+    }
+    function showError(msg) {
+      errorBanner.textContent = msg;
+      errorBanner.style.display = 'block';
+    }
+    function hideError() {
+      errorBanner.style.display = 'none';
+    }
+    function setSpeakingVisual(speaking) {
+      if (speaking) {
+        vidBicara.classList.add('active');
+        setStatus('speaking', 'Maya sedang berbicara...');
+      } else {
+        vidBicara.classList.remove('active');
+        if (isConnected) setStatus('listening', isMuted ? 'Mikrofon dibisukan' : 'Mendengarkan...');
+      }
+    }
+
+    // Tombol Mute
+    btnMute.addEventListener('click', () => {
+      isMuted = !isMuted;
+      btnMute.classList.toggle('muted', isMuted);
+      btnMute.textContent = isMuted ? '🔇' : '🎤';
+      if (isConnected && activeSources.length === 0) {
+        setStatus('listening', isMuted ? 'Mikrofon dibisukan' : 'Mendengarkan...');
+      }
+    });
+
+    // Tombol Mulai / Akhiri Panggilan
+    btnCall.addEventListener('click', () => {
+      if (isConnected) {
+        stopCall();
+      } else {
+        startCall();
+      }
+    });
+
+    async function startCall() {
+      hideError();
+      const apiKey = (localStorage.getItem('gemini_api_key') || '').trim();
+      if (!apiKey) {
+        showError('Masukkan Gemini API Key dulu lewat tombol ⚙️ di pojok kanan atas.');
+        settingsModal.classList.add('open');
+        return;
+      }
+
+      // Pastikan kedua video berputar (aturan autoplay browser HP)
+      vidDiam.play().catch(() => {});
+      vidBicara.play().catch(() => {});
+
+      setStatus('connecting', 'Menghubungkan...');
+      btnCall.disabled = true;
+
+      try {
+        // 1. Minta izin mikrofon
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1
+          }
+        });
+
+        // 2. Siapkan AudioContext untuk memutar suara AI (24kHz)
+        playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+        await playCtx.resume();
+        nextPlayTime = playCtx.currentTime;
+
+        // 3. Buka WebSocket ke Gemini Multimodal Live API
+        const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+        ws = new WebSocket(url);
+
+        ws.onopen = () => {
+          const modelName = localStorage.getItem('gemini_live_model') || DEFAULT_MODEL;
+          const voiceName = localStorage.getItem('gemini_voice') || 'Aoede';
+          const sysPrompt = (localStorage.getItem('gemini_system_prompt') || DEFAULT_SYSTEM) +
+            `\n\nCurrent conversation topic: ${selectedTopic}`;
+
+          const setupMsg = {
+            setup: {
+              model: modelName,
+              generationConfig: {
+                responseModalities: ["AUDIO"],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: voiceName }
+                  }
+                }
+              },
+              systemInstruction: {
+                parts: [{ text: sysPrompt }]
+              }
+            }
+          };
+          ws.send(JSON.stringify(setupMsg));
+        };
+
+        ws.onmessage = async (event) => {
+          const raw = event.data instanceof Blob ? await event.data.text() : event.data;
+          let msg;
+          try { msg = JSON.parse(raw); } catch { return; }
+
+          if (msg.setupComplete) {
+            isSetupDone = true;
+            isConnected = true;
+            btnCall.disabled = false;
+            btnCall.classList.add('active');
+            btnCall.textContent = '☎️ Selesai';
+            btnMute.classList.add('visible');
+            setStatus('listening', 'Mendengarkan...');
+            startMicStreaming();
+            // Pancing AI menyapa duluan
+            sendTextNudge('Hello! Please greet me warmly and start our English practice.');
+            return;
+          }
+
+          if (msg.serverContent) {
+            // Jika anak menyela saat AI bicara (barge-in)
+            if (msg.serverContent.interrupted) {
+              stopAllPlayback();
+            }
+            const parts = msg.serverContent.modelTurn?.parts || [];
+            for (const part of parts) {
+              if (part.inlineData && part.inlineData.mimeType?.startsWith('audio/pcm')) {
+                queuePcmAudio(part.inlineData.data);
+              }
+            }
+          }
+        };
+
+        ws.onerror = () => {
+          showError('Koneksi gagal. Periksa internet, API Key, atau nama Model di Pengaturan ⚙️.');
+          stopCall();
+        };
+
+        ws.onclose = (e) => {
+          if (isConnected) {
+            if (e.code !== 1000 && e.reason) {
+              showError(`Terputus: ${e.reason}`);
+            }
+            stopCall();
+          } else {
+            btnCall.disabled = false;
+            if (e.reason) showError(`Gagal terhubung: ${e.reason}`);
+            setStatus('', 'Siap Ngobrol');
+          }
+        };
+
+      } catch (err) {
+        btnCall.disabled = false;
+        showError('Gagal mengakses mikrofon. Pastikan izin mikrofon diizinkan di browser.');
+        setStatus('', 'Siap Ngobrol');
+      }
+    }
+
+    function sendTextNudge(text) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({
+        clientContent: {
+          turns: [{ role: 'user', parts: [{ text }] }],
+          turnComplete: true
+        }
+      }));
+    }
+
+    function startMicStreaming() {
+      micCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const source = micCtx.createMediaStreamSource(micStream);
+      micProcessor = micCtx.createScriptProcessor(4096, 1, 1);
+
+      micProcessor.onaudioprocess = (e) => {
+        if (!isConnected || !isSetupDone || isMuted || !ws || ws.readyState !== WebSocket.OPEN) return;
+        const inputData = e.inputBuffer.getChannelData(0);
+        const downsampled = downsampleTo16k(inputData, micCtx.sampleRate);
+        const pcm16 = floatTo16BitPCM(downsampled);
+        const base64 = arrayBufferToBase64(pcm16.buffer);
+
+        ws.send(JSON.stringify({
+          realtimeInput: {
+            mediaChunks: [{
+              mimeType: 'audio/pcm;rate=16000',
+              data: base64
+            }]
+          }
+        }));
+      };
+
+      source.connect(micProcessor);
+      micProcessor.connect(micCtx.destination);
+    }
+
+    function queuePcmAudio(base64Data) {
+      if (!playCtx) return;
+      const bytes = base64ToUint8Array(base64Data);
+      const int16 = new Int16Array(bytes.buffer);
+      const float32 = new Float32Array(int16.length);
+      for (let i = 0; i < int16.length; i++) {
+        float32[i] = int16[i] / 32768;
+      }
+
+      const audioBuffer = playCtx.createBuffer(1, float32.length, 24000);
+      audioBuffer.getChannelData(0).set(float32);
+
+      const src = playCtx.createBufferSource();
+      src.buffer = audioBuffer;
+      src.connect(playCtx.destination);
+
+      const now = playCtx.currentTime;
+      if (nextPlayTime < now) nextPlayTime = now + 0.04;
+      src.start(nextPlayTime);
+      nextPlayTime += audioBuffer.duration;
+
+      activeSources.push(src);
+      setSpeakingVisual(true);
+
+      src.onended = () => {
+        activeSources = activeSources.filter(s => s !== src);
+        if (activeSources.length === 0) {
+          setSpeakingVisual(false);
+        }
+      };
+    }
+
+    function stopAllPlayback() {
+      activeSources.forEach(s => { try { s.stop(); } catch {} });
+      activeSources = [];
+      if (playCtx) nextPlayTime = playCtx.currentTime;
+      setSpeakingVisual(false);
+    }
+
+    function stopCall() {
+      isConnected = false;
+      isSetupDone = false;
+      isMuted = false;
+      stopAllPlayback();
+
+      if (ws) { try { ws.close(1000); } catch {} ws = null; }
+      if (micProcessor) { try { micProcessor.disconnect(); } catch {} micProcessor = null; }
+      if (micCtx) { try { micCtx.close(); } catch {} micCtx = null; }
+      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      if (playCtx) { try { playCtx.close(); } catch {} playCtx = null; }
+
+      btnCall.disabled = false;
+      btnCall.classList.remove('active');
+      btnCall.textContent = '📞 Mulai Ngobrol';
+      btnMute.classList.remove('visible', 'muted');
+      btnMute.textContent = '🎤';
+      setStatus('', 'Siap Ngobrol');
+    }
+
+    // Utilitas Konversi Audio
+    function downsampleTo16k(buffer, inputRate) {
+      if (inputRate === 16000) return buffer;
+      const ratio = inputRate / 16000;
+      const newLen = Math.round(buffer.length / ratio);
+      const result = new Float32Array(newLen);
+      let offsetResult = 0, offsetBuffer = 0;
+      while (offsetResult < result.length) {
+        const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
+        let accum = 0, count = 0;
+        for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
+          accum += buffer[i];
+          count++;
+        }
+        result[offsetResult] = count > 0 ? accum / count : 0;
+        offsetResult++;
+        offsetBuffer = nextOffsetBuffer;
+      }
+      return result;
+    }
+
+    function floatTo16BitPCM(float32) {
+      const out = new Int16Array(float32.length);
+      for (let i = 0; i < float32.length; i++) {
+        const s = Math.max(-1, Math.min(1, float32[i]));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      return out;
+    }
+
+    function arrayBufferToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    function base64ToUint8Array(base64) {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+  </script>
+</body>
+</html>
