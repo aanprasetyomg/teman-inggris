@@ -51,11 +51,16 @@
       align-items: center;
       gap: 10px;
     }
+    .status-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
     .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(15, 23, 42, 0.7);
+      background: rgba(15, 23, 42, 0.72);
       backdrop-filter: blur(8px);
       padding: 8px 14px;
       border-radius: 999px;
@@ -63,6 +68,33 @@
       font-weight: 600;
       border: 1px solid rgba(255,255,255,0.15);
     }
+    .mic-meter-wrap {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.65);
+      padding: 4px 10px;
+      border-radius: 999px;
+      width: 170px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .mic-meter-wrap.visible { display: flex; }
+    .mic-meter-label { font-size: 11px; color: #cbd5e1; }
+    .mic-meter-track {
+      flex: 1;
+      height: 6px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .mic-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: #22c55e;
+      border-radius: 999px;
+      transition: width 0.06s linear;
+    }
+
     .dot {
       width: 10px;
       height: 10px;
@@ -84,7 +116,7 @@
       height: 44px;
       border-radius: 50%;
       border: 1px solid rgba(255,255,255,0.2);
-      background: rgba(15, 23, 42, 0.7);
+      background: rgba(15, 23, 42, 0.72);
       backdrop-filter: blur(8px);
       color: #fff;
       font-size: 20px;
@@ -101,7 +133,7 @@
       position: relative;
       z-index: 10;
       padding: 18px 16px 24px;
-      background: linear-gradient(to top, rgba(15,23,42,0.9) 45%, transparent);
+      background: linear-gradient(to top, rgba(15,23,42,0.92) 45%, transparent);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -267,17 +299,25 @@
 </head>
 <body>
 
-  <!-- Video Karakter -->
+  <!-- Video Karakter (hanya 1 yang aktif berputar agar tablet ringan) -->
   <div class="video-stage">
     <video id="vidDiam" src="diam.mp4" autoplay loop muted playsinline></video>
-    <video id="vidBicara" src="bicara.mp4" autoplay loop muted playsinline></video>
+    <video id="vidBicara" src="bicara.mp4" loop muted playsinline preload="auto"></video>
   </div>
 
   <!-- Bagian Atas -->
   <div class="overlay-top">
-    <div class="status-pill">
-      <span id="statusDot" class="dot"></span>
-      <span id="statusText">Siap Ngobrol</span>
+    <div class="status-group">
+      <div class="status-pill">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">Siap Ngobrol</span>
+      </div>
+      <div id="micMeterWrap" class="mic-meter-wrap">
+        <span class="mic-meter-label">🎙️</span>
+        <div class="mic-meter-track">
+          <div id="micMeterFill" class="mic-meter-fill"></div>
+        </div>
+      </div>
     </div>
     <button class="icon-btn" id="btnSettings" title="Pengaturan">⚙️</button>
   </div>
@@ -295,7 +335,7 @@
 
     <div class="controls-row">
       <button id="btnMute" class="mute-btn" title="Bisukan Mikrofon">🎤</button>
-      <button id="btnSendNow" class="send-btn" title="Pancing AI langsung menjawab">⚡ Jawab Sekarang</button>
+      <button id="btnSendNow" class="send-btn" title="Ketuk begitu selesai berbicara">✅ Selesai Bicara</button>
       <button id="btnCall" class="call-btn">📞 Mulai Ngobrol</button>
     </div>
   </div>
@@ -332,7 +372,7 @@
 
       <label class="checkbox-row">
         <input type="checkbox" id="chkAntiEcho" checked />
-        <span><strong>Mode Speaker Tablet (Anti-Gema)</strong><br><small style="color:#94a3b8">Matikan mikrofon otomatis saat Maya berbicara agar respons lebih cepat.</small></span>
+        <span><strong>Mode Speaker Tablet (Anti-Gema)</strong><br><small style="color:#94a3b8">Matikan mikrofon otomatis saat Maya berbicara agar pantulan suara tidak mengganggu.</small></span>
       </label>
 
       <div class="field">
@@ -351,7 +391,7 @@
     const DEFAULT_MODEL = 'models/gemini-2.5-flash-native-audio-preview-09-2025';
     const DEFAULT_SYSTEM = `You are Maya, a warm, cheerful, and patient English conversation buddy for a 9-year-old Indonesian child.
 Rules:
-1. Respond quickly and concisely in natural English using 1-2 short, simple sentences per turn.
+1. Respond immediately and concisely in natural English using 1-2 short, simple sentences per turn.
 2. Always end your turn with one fun, easy question to keep the child talking.
 3. Use gentle recasting for grammar mistakes: do not say "wrong", just naturally repeat the correct phrasing warmly.
 4. Keep all topics 100% kid-friendly, encouraging, and playful.`;
@@ -360,6 +400,8 @@ Rules:
     const vidBicara = document.getElementById('vidBicara');
     const statusDot = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
+    const micMeterWrap = document.getElementById('micMeterWrap');
+    const micMeterFill = document.getElementById('micMeterFill');
     const errorBanner = document.getElementById('errorBanner');
     const btnCall = document.getElementById('btnCall');
     const btnMute = document.getElementById('btnMute');
@@ -374,11 +416,13 @@ Rules:
 
     let ws = null;
     let isConnected = false;
+    let isConnecting = false;
     let isSetupDone = false;
     let isMuted = false;
     let isAiSpeaking = false;
+    let waitingForReply = false;
     let echoCooldownUntil = 0;
-    let forceSilenceUntil = 0;
+    let setupLevel = 0; // 0: Cepat+NoThinking, 1: CepatVAD, 2: Standar
     let selectedTopic = document.querySelector('.topic-chip.selected').dataset.topic;
 
     let micStream = null;
@@ -387,6 +431,12 @@ Rules:
     let playCtx = null;
     let nextPlayTime = 0;
     let activeSources = [];
+
+    let videoSwapTimer = null;
+    let replyTimerInterval = null;
+    let replySafetyTimeout = null;
+    let replyStartTime = 0;
+    let lastLatencyText = '';
 
     function loadSettings() {
       inputApiKey.value = localStorage.getItem('gemini_api_key') || '';
@@ -441,14 +491,58 @@ Rules:
     function hideError() {
       errorBanner.style.display = 'none';
     }
+
+    function stopReplyTimer(captureLatency) {
+      if (captureLatency && replyStartTime > 0) {
+        const sec = ((performance.now() - replyStartTime) / 1000).toFixed(1);
+        lastLatencyText = ` (${sec} dtk)`;
+      }
+      replyStartTime = 0;
+      if (replyTimerInterval) { clearInterval(replyTimerInterval); replyTimerInterval = null; }
+      if (replySafetyTimeout) { clearTimeout(replySafetyTimeout); replySafetyTimeout = null; }
+      waitingForReply = false;
+    }
+
+    function startReplyTimer() {
+      stopReplyTimer(false);
+      waitingForReply = true;
+      replyStartTime = performance.now();
+      setStatus('thinking', 'Maya berpikir... 0.0 dtk');
+      replyTimerInterval = setInterval(() => {
+        if (!waitingForReply) return;
+        const sec = ((performance.now() - replyStartTime) / 1000).toFixed(1);
+        setStatus('thinking', `Maya berpikir... ${sec} dtk`);
+      }, 100);
+
+      // Pengaman jika 8 detik belum ada balasan agar mic terbuka lagi
+      replySafetyTimeout = setTimeout(() => {
+        if (waitingForReply && isConnected && !isAiSpeaking) {
+          stopReplyTimer(false);
+          setStatus('listening', 'Giliranmu bicara...');
+        }
+      }, 8000);
+    }
+
+    // Putar hanya 1 video pada satu waktu agar prosesor tablet ringan
     function setSpeakingVisual(speaking) {
       isAiSpeaking = speaking;
+      if (videoSwapTimer) { clearTimeout(videoSwapTimer); videoSwapTimer = null; }
+
       if (speaking) {
+        vidBicara.play().catch(() => {});
         vidBicara.classList.add('active');
-        setStatus('speaking', 'Maya sedang berbicara...');
+        setStatus('speaking', 'Maya berbicara' + lastLatencyText);
+        videoSwapTimer = setTimeout(() => {
+          if (isAiSpeaking) vidDiam.pause();
+        }, 250);
       } else {
+        vidDiam.play().catch(() => {});
         vidBicara.classList.remove('active');
-        echoCooldownUntil = performance.now() + 350;
+        lastLatencyText = '';
+        echoCooldownUntil = performance.now() + 300;
+        videoSwapTimer = setTimeout(() => {
+          if (!isAiSpeaking) vidBicara.pause();
+        }, 250);
         if (isConnected) setStatus('listening', isMuted ? 'Mikrofon dibisukan' : 'Giliranmu bicara...');
       }
     }
@@ -457,36 +551,71 @@ Rules:
       isMuted = !isMuted;
       btnMute.classList.toggle('muted', isMuted);
       btnMute.textContent = isMuted ? '🔇' : '🎤';
+      if (isMuted) micMeterFill.style.width = '0%';
       if (isConnected && !isAiSpeaking) {
         setStatus('listening', isMuted ? 'Mikrofon dibisukan' : 'Giliranmu bicara...');
       }
     });
 
-    // Kirim 1 detik hening digital lewat jalur audio resmi untuk memicu AI langsung menjawab
+    // Sinyal resmi audioStreamEnd: memutus jeda tunggu hening seketika
     btnSendNow.addEventListener('click', () => {
       if (!isConnected || !isSetupDone || !ws || ws.readyState !== WebSocket.OPEN) return;
       if (isAiSpeaking) return;
 
-      setStatus('thinking', 'Maya sedang menjawab...');
-      forceSilenceUntil = performance.now() + 1000;
-
-      const silence1Sec = new Int16Array(16000); // 1 detik audio hening (16kHz)
-      const base64Silence = arrayBufferToBase64(silence1Sec.buffer);
-
+      startReplyTimer();
+      micMeterFill.style.width = '0%';
       ws.send(JSON.stringify({
         realtimeInput: {
-          mediaChunks: [{
-            mimeType: 'audio/pcm;rate=16000',
-            data: base64Silence
-          }]
+          audioStreamEnd: true
         }
       }));
     });
 
     btnCall.addEventListener('click', () => {
-      if (isConnected) stopCall();
+      if (isConnected || isConnecting) stopCall();
       else startCall();
     });
+
+    function buildSetupMessage(level) {
+      const modelName = localStorage.getItem('gemini_live_model') || DEFAULT_MODEL;
+      const voiceName = localStorage.getItem('gemini_voice') || 'Aoede';
+      const sysPrompt = (localStorage.getItem('gemini_system_prompt') || DEFAULT_SYSTEM) +
+        `\n\nCurrent conversation topic: ${selectedTopic}`;
+
+      const generationConfig = {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: voiceName }
+          }
+        }
+      };
+
+      // Level 0: matikan thinking agar respons jauh lebih cepat (khusus model yang mendukung)
+      if (level === 0) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+
+      const setup = {
+        model: modelName,
+        generationConfig,
+        systemInstruction: {
+          parts: [{ text: sysPrompt }]
+        }
+      };
+
+      // Level 0 & 1: percepat deteksi selesai bicara ke 400ms
+      if (level <= 1) {
+        setup.realtimeInputConfig = {
+          automaticActivityDetection: {
+            endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
+            silenceDurationMs: 400
+          }
+        };
+      }
+
+      return { setup };
+    }
 
     async function startCall() {
       hideError();
@@ -499,8 +628,8 @@ Rules:
       }
 
       vidDiam.play().catch(() => {});
-      vidBicara.play().catch(() => {});
-
+      isConnecting = true;
+      setupLevel = 0;
       setStatus('connecting', 'Menghubungkan...');
       btnCall.disabled = true;
 
@@ -518,86 +647,81 @@ Rules:
         await playCtx.resume();
         nextPlayTime = playCtx.currentTime;
 
-        const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
-        ws = new WebSocket(url);
-
-        ws.onopen = () => {
-          const modelName = localStorage.getItem('gemini_live_model') || DEFAULT_MODEL;
-          const voiceName = localStorage.getItem('gemini_voice') || 'Aoede';
-          const sysPrompt = (localStorage.getItem('gemini_system_prompt') || DEFAULT_SYSTEM) +
-            `\n\nCurrent conversation topic: ${selectedTopic}`;
-
-          ws.send(JSON.stringify({
-            setup: {
-              model: modelName,
-              generationConfig: {
-                responseModalities: ["AUDIO"],
-                speechConfig: {
-                  voiceConfig: {
-                    prebuiltVoiceConfig: { voiceName: voiceName }
-                  }
-                }
-              },
-              systemInstruction: {
-                parts: [{ text: sysPrompt }]
-              }
-            }
-          }));
-        };
-
-        ws.onmessage = async (event) => {
-          const raw = event.data instanceof Blob ? await event.data.text() : event.data;
-          let msg;
-          try { msg = JSON.parse(raw); } catch { return; }
-
-          if (msg.setupComplete) {
-            isSetupDone = true;
-            isConnected = true;
-            btnCall.disabled = false;
-            btnCall.classList.add('active');
-            btnCall.textContent = '☎️ Selesai';
-            btnMute.classList.add('visible');
-            btnSendNow.classList.add('visible');
-            setStatus('thinking', 'Maya menyapa...');
-            startMicStreaming();
-            sendTextNudge('Hi Maya! Please greet me warmly in 1-2 short sentences and ask me an easy question.');
-            return;
-          }
-
-          if (msg.serverContent) {
-            if (msg.serverContent.interrupted) {
-              stopAllPlayback();
-            }
-            const parts = msg.serverContent.modelTurn?.parts || [];
-            for (const part of parts) {
-              if (part.inlineData && part.inlineData.mimeType?.startsWith('audio/pcm')) {
-                queuePcmAudio(part.inlineData.data);
-              }
-            }
-          }
-        };
-
-        ws.onerror = () => {
-          showError('Koneksi gagal. Periksa internet atau API Key di Pengaturan ⚙️.');
-          stopCall();
-        };
-
-        ws.onclose = (e) => {
-          if (isConnected) {
-            if (e.code !== 1000 && e.reason) showError(`Terputus: ${e.reason}`);
-            stopCall();
-          } else {
-            btnCall.disabled = false;
-            if (e.reason) showError(`Gagal terhubung: ${e.reason}`);
-            setStatus('', 'Siap Ngobrol');
-          }
-        };
-
+        connectWebSocket(apiKey);
       } catch (err) {
+        isConnecting = false;
         btnCall.disabled = false;
         showError('Gagal mengakses mikrofon. Pastikan izin mikrofon diizinkan di browser.');
         setStatus('', 'Siap Ngobrol');
       }
+    }
+
+    function connectWebSocket(apiKey) {
+      const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+      ws = new WebSocket(url);
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify(buildSetupMessage(setupLevel)));
+      };
+
+      ws.onmessage = async (event) => {
+        const raw = event.data instanceof Blob ? await event.data.text() : event.data;
+        let msg;
+        try { msg = JSON.parse(raw); } catch { return; }
+
+        if (msg.setupComplete) {
+          isConnecting = false;
+          isSetupDone = true;
+          isConnected = true;
+          btnCall.disabled = false;
+          btnCall.classList.add('active');
+          btnCall.textContent = '☎️ Selesai';
+          btnMute.classList.add('visible');
+          btnSendNow.classList.add('visible');
+          micMeterWrap.classList.add('visible');
+          startMicStreaming();
+          startReplyTimer();
+          sendTextNudge('Hi Maya! Greet me warmly in 1 short sentence and ask an easy question.');
+          return;
+        }
+
+        if (msg.serverContent) {
+          if (msg.serverContent.interrupted) {
+            stopAllPlayback();
+          }
+          const parts = msg.serverContent.modelTurn?.parts || [];
+          for (const part of parts) {
+            if (part.inlineData && part.inlineData.mimeType?.startsWith('audio/pcm')) {
+              if (waitingForReply) stopReplyTimer(true);
+              queuePcmAudio(part.inlineData.data);
+            }
+          }
+        }
+      };
+
+      ws.onerror = () => {
+        // Biarkan onclose menangani auto-fallback jika belum setupComplete
+      };
+
+      ws.onclose = (e) => {
+        // Auto-fallback jika parameter mode cepat ditolak oleh versi model
+        if (!isSetupDone && isConnecting && setupLevel < 2 && e.code !== 1000) {
+          setupLevel++;
+          connectWebSocket(apiKey);
+          return;
+        }
+
+        if (isConnected) {
+          if (e.code !== 1000 && e.reason) showError(`Terputus: ${e.reason}`);
+          stopCall();
+        } else {
+          isConnecting = false;
+          btnCall.disabled = false;
+          if (e.reason) showError(`Gagal terhubung: ${e.reason}`);
+          else showError('Koneksi gagal. Periksa internet atau API Key di Pengaturan ⚙️.');
+          stopCall();
+        }
+      };
     }
 
     function sendTextNudge(text) {
@@ -616,38 +740,39 @@ Rules:
       micProcessor = micCtx.createScriptProcessor(2048, 1, 1);
 
       micProcessor.onaudioprocess = (e) => {
-        if (!isConnected || !isSetupDone || isMuted || !ws || ws.readyState !== WebSocket.OPEN) return;
+        if (!isConnected || !isSetupDone || isMuted || !ws || ws.readyState !== WebSocket.OPEN) {
+          micMeterFill.style.width = '0%';
+          return;
+        }
 
         const now = performance.now();
-        if (now < forceSilenceUntil) return;
-
         const antiEcho = localStorage.getItem('gemini_anti_echo') !== 'false';
-        if (antiEcho && (isAiSpeaking || now < echoCooldownUntil)) {
+        if (waitingForReply || (antiEcho && (isAiSpeaking || now < echoCooldownUntil))) {
+          micMeterFill.style.width = '0%';
           return;
         }
 
         const inputData = e.inputBuffer.getChannelData(0);
         const downsampled = downsampleTo16k(inputData, micCtx.sampleRate);
 
-        // Peredam desis halus (noise gate) agar jeda hening lebih cepat terdeteksi
+        // Hitung level suara untuk indikator bar mikrofon
         let sumSq = 0;
         for (let i = 0; i < downsampled.length; i++) {
           sumSq += downsampled[i] * downsampled[i];
         }
         const rms = Math.sqrt(sumSq / downsampled.length);
+        const levelPct = Math.min(100, Math.round(rms * 420));
+        micMeterFill.style.width = levelPct + '%';
 
-        const pcm16 = rms < 0.006
-          ? new Int16Array(downsampled.length) // Hening bersih jika hanya desis ruangan
-          : floatTo16BitPCM(downsampled);
-
+        const pcm16 = floatTo16BitPCM(downsampled);
         const base64 = arrayBufferToBase64(pcm16.buffer);
 
         ws.send(JSON.stringify({
           realtimeInput: {
-            mediaChunks: [{
+            audio: {
               mimeType: 'audio/pcm;rate=16000',
               data: base64
-            }]
+            }
           }
         }));
       };
@@ -697,10 +822,11 @@ Rules:
 
     function stopCall() {
       isConnected = false;
+      isConnecting = false;
       isSetupDone = false;
       isMuted = false;
       isAiSpeaking = false;
-      forceSilenceUntil = 0;
+      stopReplyTimer(false);
       stopAllPlayback();
 
       if (ws) { try { ws.close(1000); } catch {} ws = null; }
@@ -715,6 +841,8 @@ Rules:
       btnMute.classList.remove('visible', 'muted');
       btnMute.textContent = '🎤';
       btnSendNow.classList.remove('visible');
+      micMeterWrap.classList.remove('visible');
+      micMeterFill.style.width = '0%';
       setStatus('', 'Siap Ngobrol');
     }
 
