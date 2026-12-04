@@ -254,7 +254,6 @@
       color: #e2e8f0;
     }
     .checkbox-row input { width: 18px; height: 18px; accent-color: #22c55e; }
-    .hint { font-size: 11.5px; color: #94a3b8; line-height: 1.4; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
     .btn-secondary {
       padding: 10px 16px; border-radius: 10px; border: 1px solid #475569;
@@ -379,6 +378,7 @@ Rules:
     let isMuted = false;
     let isAiSpeaking = false;
     let echoCooldownUntil = 0;
+    let forceSilenceUntil = 0;
     let selectedTopic = document.querySelector('.topic-chip.selected').dataset.topic;
 
     let micStream = null;
@@ -391,7 +391,6 @@ Rules:
     function loadSettings() {
       inputApiKey.value = localStorage.getItem('gemini_api_key') || '';
       let savedModel = localStorage.getItem('gemini_live_model') || DEFAULT_MODEL;
-      // Perbaiki otomatis jika sempat tersimpan model lama yang sudah tidak didukung
       if (savedModel.includes('gemini-2.0-flash-exp')) {
         savedModel = DEFAULT_MODEL;
         localStorage.setItem('gemini_live_model', DEFAULT_MODEL);
@@ -449,7 +448,6 @@ Rules:
         setStatus('speaking', 'Maya sedang berbicara...');
       } else {
         vidBicara.classList.remove('active');
-        // Beri jeda 350ms setelah suara AI selesai agar gema ruangan reda dulu
         echoCooldownUntil = performance.now() + 350;
         if (isConnected) setStatus('listening', isMuted ? 'Mikrofon dibisukan' : 'Giliranmu bicara...');
       }
@@ -464,14 +462,23 @@ Rules:
       }
     });
 
-    // Tombol pancing respons instan tanpa menunggu jeda hening
+    // Kirim 1 detik hening digital lewat jalur audio resmi untuk memicu AI langsung menjawab
     btnSendNow.addEventListener('click', () => {
       if (!isConnected || !isSetupDone || !ws || ws.readyState !== WebSocket.OPEN) return;
       if (isAiSpeaking) return;
+
       setStatus('thinking', 'Maya sedang menjawab...');
+      forceSilenceUntil = performance.now() + 1000;
+
+      const silence1Sec = new Int16Array(16000); // 1 detik audio hening (16kHz)
+      const base64Silence = arrayBufferToBase64(silence1Sec.buffer);
+
       ws.send(JSON.stringify({
-        clientContent: {
-          turnComplete: true
+        realtimeInput: {
+          mediaChunks: [{
+            mimeType: 'audio/pcm;rate=16000',
+            data: base64Silence
+          }]
         }
       }));
     });
@@ -606,21 +613,33 @@ Rules:
     function startMicStreaming() {
       micCtx = new (window.AudioContext || window.webkitAudioContext)();
       const source = micCtx.createMediaStreamSource(micStream);
-      // Buffer 2048 (lebih kecil & cepat daripada 4096)
       micProcessor = micCtx.createScriptProcessor(2048, 1, 1);
 
       micProcessor.onaudioprocess = (e) => {
         if (!isConnected || !isSetupDone || isMuted || !ws || ws.readyState !== WebSocket.OPEN) return;
 
-        // Mode Anti-Gema: jangan kirim audio saat AI bicara atau selama jeda gema 350ms
+        const now = performance.now();
+        if (now < forceSilenceUntil) return;
+
         const antiEcho = localStorage.getItem('gemini_anti_echo') !== 'false';
-        if (antiEcho && (isAiSpeaking || performance.now() < echoCooldownUntil)) {
+        if (antiEcho && (isAiSpeaking || now < echoCooldownUntil)) {
           return;
         }
 
         const inputData = e.inputBuffer.getChannelData(0);
         const downsampled = downsampleTo16k(inputData, micCtx.sampleRate);
-        const pcm16 = floatTo16BitPCM(downsampled);
+
+        // Peredam desis halus (noise gate) agar jeda hening lebih cepat terdeteksi
+        let sumSq = 0;
+        for (let i = 0; i < downsampled.length; i++) {
+          sumSq += downsampled[i] * downsampled[i];
+        }
+        const rms = Math.sqrt(sumSq / downsampled.length);
+
+        const pcm16 = rms < 0.006
+          ? new Int16Array(downsampled.length) // Hening bersih jika hanya desis ruangan
+          : floatTo16BitPCM(downsampled);
+
         const base64 = arrayBufferToBase64(pcm16.buffer);
 
         ws.send(JSON.stringify({
@@ -681,6 +700,7 @@ Rules:
       isSetupDone = false;
       isMuted = false;
       isAiSpeaking = false;
+      forceSilenceUntil = 0;
       stopAllPlayback();
 
       if (ws) { try { ws.close(1000); } catch {} ws = null; }
